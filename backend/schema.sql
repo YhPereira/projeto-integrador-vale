@@ -1,5 +1,5 @@
 PRAGMA foreign_keys = ON;   -- faz o SQLite respeitar as chaves estrangeiras
- 
+
 -- ---------------------------------------------------------------------
 -- 1. FUNCIONÁRIOS: quem pode retirar ferramentas (a matrícula identifica)
 -- ---------------------------------------------------------------------
@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS funcionarios (
   nome      TEXT    NOT NULL CHECK (length(trim(nome)) > 0),       -- ex.: Yuri Silva
   ativo     INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1))     -- 1 = ativo, 0 = desligado
 );
- 
+
 -- ---------------------------------------------------------------------
 -- 2. LOCALIZAÇÕES: endereço exato, do galpão até a caixa
 --    Ex.: Galpão 03 > Corredor B > Prateleira 04 > Caixa 12
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS localizacoes (
   caixa      TEXT NOT NULL DEFAULT 'Sem caixa',
   UNIQUE (galpao, corredor, prateleira, caixa)
 );
- 
+
 -- ---------------------------------------------------------------------
 -- 3. STATUS DO ITEM: a REGRA DO ESTOQUE em forma de dados
 -- ---------------------------------------------------------------------
@@ -30,13 +30,13 @@ CREATE TABLE IF NOT EXISTS status_item (
   descricao TEXT NOT NULL,
   cor       TEXT NOT NULL
 );
- 
+
 INSERT OR IGNORE INTO status_item (status, descricao, cor) VALUES
   ('DISPONIVEL',    'Está guardado no local e pode ser retirado',           'VERDE'),
   ('EM_USO',        'Foi retirado e está com um responsável',               'AMARELO'),
   ('EM_MANUTENCAO', 'Está em reparo ou calibração e não pode ser retirado', 'LARANJA'),
   ('PERDIDO',       'Não foi devolvido ou não foi encontrado no inventário', 'VERMELHO');
- 
+
 -- ---------------------------------------------------------------------
 -- 4. ITENS: o cadastro de todos os equipamentos da empresa
 -- ---------------------------------------------------------------------
@@ -46,17 +46,17 @@ CREATE TABLE IF NOT EXISTS itens (
   localizacao_id        INTEGER NOT NULL,                   -- onde ele fica guardado
   status                TEXT    NOT NULL DEFAULT 'DISPONIVEL',
   responsavel_matricula INTEGER,                            -- quem está com ele agora
- 
+
   FOREIGN KEY (localizacao_id)        REFERENCES localizacoes (id),
   FOREIGN KEY (status)                REFERENCES status_item (status),
   FOREIGN KEY (responsavel_matricula) REFERENCES funcionarios (matricula),
- 
+
   CHECK (
     (status = 'EM_USO' AND responsavel_matricula IS NOT NULL)
     OR (status <> 'EM_USO' AND responsavel_matricula IS NULL)
   )
 );
- 
+
 -- ---------------------------------------------------------------------
 -- 5. MOVIMENTAÇÕES: histórico de tudo que aconteceu com cada item
 -- ---------------------------------------------------------------------
@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS movimentacoes (
   matricula   INTEGER NOT NULL,                             -- quem fez a operação
   data_hora   TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   observacao  TEXT,
- 
+
   FOREIGN KEY (item_codigo) REFERENCES itens (codigo),
   FOREIGN KEY (matricula)   REFERENCES funcionarios (matricula),
   CHECK (tipo IN (
@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS movimentacoes (
     'RETORNO_MANUTENCAO', 'MARCADO_PERDIDO', 'LOCALIZADO'
   ))
 );
- 
+
 -- ---------------------------------------------------------------------
 -- 6. VISÕES
 -- ---------------------------------------------------------------------
@@ -85,7 +85,7 @@ SELECT l.galpao, l.corredor, l.prateleira, l.caixa,
 FROM localizacoes l
 LEFT JOIN itens i ON i.localizacao_id = l.id
 ORDER BY l.galpao, l.corredor, l.prateleira, l.caixa, i.codigo;
- 
+
 CREATE VIEW IF NOT EXISTS resumo_por_prateleira AS
 SELECT l.galpao, l.corredor, l.prateleira,
        COUNT(i.codigo) AS total_itens,
@@ -94,7 +94,7 @@ FROM localizacoes l
 LEFT JOIN itens i ON i.localizacao_id = l.id
 GROUP BY l.galpao, l.corredor, l.prateleira
 ORDER BY l.galpao, l.corredor, l.prateleira;
- 
+
 -- =====================================================================
 -- DADOS DE EXEMPLO - EQUIPE
 -- =====================================================================
@@ -106,14 +106,14 @@ INSERT OR IGNORE INTO funcionarios (matricula, nome) VALUES (8823, 'anne beatriz
 INSERT OR IGNORE INTO funcionarios (matricula, nome) VALUES (8824, 'wemilly vitoria');
 INSERT OR IGNORE INTO funcionarios (matricula, nome) VALUES (8825, 'filipe rodrigues');
 INSERT OR IGNORE INTO funcionarios (matricula, nome) VALUES (8826, 'Bruna weerds');
- 
+
 -- =====================================================================
 -- DADOS DE EXEMPLO - LOCALIZAÇÕES (GALPÕES 01 a 05)
 -- =====================================================================
 INSERT OR IGNORE INTO localizacoes (galpao, corredor, prateleira, caixa) VALUES
   ('Galpão 01', 'Corredor A', 'Prateleira 01', 'Caixa 01'),
   ('Galpão 02', 'Corredor C', 'Prateleira 02', 'Caixa 01'),
-  
+
   -- Galpão 03 com as 12 prateleiras para bater com a interface do Front-End
   ('Galpão 03', 'Corredor B', 'Prateleira 01', 'Caixa 01'),
   ('Galpão 03', 'Corredor B', 'Prateleira 02', 'Caixa 01'),
@@ -132,7 +132,7 @@ INSERT OR IGNORE INTO localizacoes (galpao, corredor, prateleira, caixa) VALUES
   -- Adicionando mais 2 galpões conforme solicitado
   ('Galpão 04', 'Corredor D', 'Prateleira 01', 'Caixa 01'),
   ('Galpão 05', 'Corredor E', 'Prateleira 01', 'Caixa 01');
- 
+
 -- =====================================================================
 -- DADOS DE EXEMPLO - ITENS
 -- =====================================================================

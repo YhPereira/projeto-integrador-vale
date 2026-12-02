@@ -996,6 +996,110 @@ input::selection {
     justify-content: flex-end;
 }
 
+.notice-error {
+    background: #fff4e5;
+    border-color: #f0c38e;
+    color: #855500;
+}
+
+.action-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.result-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    max-width: 100%;
+}
+
+.warehouse-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: linear-gradient(110deg, #f4f8f6, #fff);
+}
+
+.warehouse-card h3 {
+    margin: 0;
+}
+
+.warehouse-card p {
+    margin-bottom: 0;
+}
+
+.shelf-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+.shelf-popup-btn {
+    border: 1px solid #dbe5e1;
+    border-radius: 10px;
+    padding: 14px;
+    background: #f7faf8;
+    color: #173b2c;
+    text-align: left;
+}
+
+.shelf-popup-btn span,
+.shelf-item span {
+    display: block;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.shelf-popup-btn:hover,
+.shelf-popup-btn:focus {
+    border-color: #8ab9a0;
+    background: #f1faf4;
+}
+
+.shelf-results {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.shelf-results h4 {
+    margin: 0 0 10px;
+}
+
+.shelf-item {
+    padding: 10px 14px;
+    margin-top: 8px;
+    border: 1px solid #cde6d5;
+    border-radius: 8px;
+    background: #f4f8f6;
+}
+
+.wide-select {
+    width: 100%;
+    height: 48px;
+    border: 1px solid #d5dfdb;
+    border-radius: 9px;
+    padding: 0 12px;
+    background: #fff;
+    color: #263c40;
+}
+
+.employee-preview {
+    color: #155e37;
+    font-weight: 600;
+}
+
+.status-list {
+    display: grid;
+    gap: 13px;
+}
+
 @media(max-width:600px) {
     .timeline-list li {
         flex-direction: column;
@@ -1004,5 +1108,23 @@ input::selection {
 
     .action-modal {
         padding: 18px;
+    }
+
+    .warehouse-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .result {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .result-actions {
+        align-items: flex-start;
+    }
+
+    .action-list {
+        justify-content: flex-start;
     }
 }
