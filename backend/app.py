@@ -1,9 +1,14 @@
 from flask import Flask, jsonify, request, send_from_directory
+import os
 import sqlite3
 from pathlib import Path
+import psycopg
+from psycopg.rows import dict_row
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = ROOT / "vale.db"
+DATABASE_URL = os.getenv("DATABASE_URL")
+database_initialized = False
 app = Flask(__name__, static_folder="static", static_url_path="")
 
 STATUS_LABELS = {
@@ -35,15 +40,64 @@ ACTION_TYPES = {
     "found": ("PERDIDO", "DISPONIVEL", "LOCALIZADO"),
 }
 
+class DatabaseConnection:
+    def __init__(self, connection, postgres=False):
+        self.connection = connection
+        self.postgres = postgres
+
+    def __enter__(self):
+        self.connection.__enter__()
+        return self
+
+    def __exit__(self, exception_type, exception, traceback):
+        try:
+            return self.connection.__exit__(exception_type, exception, traceback)
+        finally:
+            if not self.postgres:
+                self.connection.close()
+
+    def execute(self, sql, parameters=()):
+        if self.postgres:
+            sql = sql.replace("?", "%s")
+        return self.connection.execute(sql, parameters)
+
+    def executescript(self, sql):
+        return self.connection.executescript(sql)
+
+
 def connect():
+    if DATABASE_URL:
+        return DatabaseConnection(
+            psycopg.connect(DATABASE_URL, row_factory=dict_row),
+            postgres=True,
+        )
+    if os.getenv("VERCEL"):
+        raise RuntimeError("Configure DATABASE_URL com um banco PostgreSQL persistente.")
+
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    return DatabaseConnection(conn)
 
 def initialize_db():
+    global database_initialized
     with connect() as conn:
-        conn.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
+        if DATABASE_URL:
+            schema = (ROOT / "schema_postgres.sql").read_text(encoding="utf-8")
+            for statement in schema.split(";"):
+                if statement.strip():
+                    conn.execute(statement)
+        else:
+            conn.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
+    database_initialized = True
+
+
+@app.before_request
+def ensure_database():
+    if os.getenv("VERCEL") and not DATABASE_URL:
+        return jsonify({"error": "A variável DATABASE_URL precisa ser configurada na Vercel."}), 503
+    if not database_initialized:
+        initialize_db()
 
 def category_for(code):
     return CATEGORY_BY_PREFIX.get(code.split("-", 1)[0].upper(), "Outros")
@@ -101,6 +155,11 @@ def get_items(q="", category="", sector="", status=""):
 def home():
     return send_from_directory(app.static_folder, "index.html")
 
+
+@app.get("/api/health")
+def api_health():
+    return jsonify({"status": "ok"})
+
 @app.get("/api/items")
 def api_items():
     return jsonify(get_items(
@@ -144,7 +203,7 @@ def api_movements():
         "MARCADO_PERDIDO": "Marcado como perdido", "LOCALIZADO": "Item localizado"
     }
     return jsonify([{
-        "date": r["data_hora"], "item": f'{r["item_nome"]} ({r["item_codigo"]})',
+        "date": str(r["data_hora"]), "item": f'{r["item_nome"]} ({r["item_codigo"]})',
         "type": type_labels.get(r["tipo"], r["tipo"]),
         "location": f'{r["galpao"]} › {r["corredor"]} › {r["prateleira"]} › {r["caixa"]}',
         "employee": f'{r["funcionario_nome"]} ({r["matricula"]})',
@@ -239,7 +298,7 @@ def api_action(code):
             """, (code,)).fetchone()
             result = row_to_item(updated)
             return jsonify({"message": f'{movement.replace("_", " ").title()} registrado com sucesso.', "item": result})
-    except sqlite3.IntegrityError as exc:
+    except (sqlite3.IntegrityError, psycopg.IntegrityError) as exc:
         return jsonify({"error": f"Não foi possível registrar a operação: {exc}"}), 400
 
 @app.get("/api/reports")
@@ -258,5 +317,6 @@ def api_reports():
 
 if __name__ == "__main__":
     initialize_db()
-    print(f"Vale Localiza iniciado. Banco SQLite: {DB_PATH}")
-    app.run(debug=True)
+    database_name = "PostgreSQL" if DATABASE_URL else f"SQLite: {DB_PATH}"
+    print(f"Vale Localiza iniciado. Banco {database_name}")
+    app.run(debug=os.getenv("FLASK_DEBUG") == "1")

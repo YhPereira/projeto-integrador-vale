@@ -1,22 +1,39 @@
 @echo off
+setlocal
 cd /d "%~dp0"
-if not exist "%~dp0requirements.txt" (
-  echo Nao foi encontrado requirements.txt na pasta do projeto.
-  echo Extraia todos os arquivos do projeto e tente novamente.
-  pause
-  exit /b 1
-)
+
 where python >nul 2>nul
 if errorlevel 1 (
   echo Python nao foi encontrado. Instale Python 3.10+ e tente novamente.
   pause
   exit /b 1
 )
-python -m pip install -r "%~dp0requirements.txt"
+
+where npm >nul 2>nul
 if errorlevel 1 (
-  echo Falha ao instalar as dependencias. Verifique a conexao e tente novamente.
+  echo Node.js e npm nao foram encontrados. Instale Node.js 20+ e tente novamente.
   pause
   exit /b 1
 )
-python "%~dp0app.py"
-pause
+
+echo Instalando dependencias do backend...
+python -m pip install -r "backend\requirements.txt"
+if errorlevel 1 (
+  echo Falha ao instalar dependencias Python.
+  pause
+  exit /b 1
+)
+
+echo Instalando dependencias do frontend...
+pushd "frontend"
+if not exist "node_modules" npm install
+if errorlevel 1 (
+  popd
+  echo Falha ao instalar dependencias JavaScript.
+  pause
+  exit /b 1
+)
+
+start "Vale Localiza API" cmd /k "cd /d ""%~dp0backend"" && python app.py"
+npm run dev
+popd
